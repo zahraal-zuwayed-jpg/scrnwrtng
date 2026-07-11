@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ورّاق — برنامج كتابة السيناريو</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+  :root{
+    --paper:#FAF6EC;
+    --paper-edge:#F1EADA;
+    --ink:#2A241D;
+    --ink-soft:#6b6255;
+    --clap-red:#A33B2E;
+    --film-gold:#B8912F;
+    --line:#E1D7C0;
+    --toolbar-bg:#1D1A16;
+    --toolbar-ink:#F2EBDA;
+    --scene-tab:#A33B2E;
+    --action-tab:#8a8071;
+    --char-tab:#B8912F;
+    --dialogue-tab:#3F6B5C;
+    --paren-tab:#7d6f9c;
+    --trans-tab:#5c5347;
+    --danger:#a33b2e;
+    --script-font:'Amiri', serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:#EDE6D6;color:var(--ink);font-family:'Cairo',sans-serif;}
+
+  /* ---------- Toolbar ---------- */
+  .toolbar{
+    position:sticky; top:0; z-index:50;
+    background:var(--toolbar-bg); color:var(--toolbar-ink);
+    padding:10px 18px; display:flex; align-items:center; gap:14px;
+    flex-wrap:wrap; border-bottom:3px solid var(--clap-red);
+  }
+  .brand{display:flex; align-items:center; gap:10px; margin-inline-end:auto;}
+  .brand .stripes{width:22px; height:22px; border-radius:4px; background:repeating-linear-gradient(45deg,var(--film-gold) 0 4px,#111 4px 8px); flex:none;}
+  .brand h1{font-size:17px; margin:0; font-weight:800; letter-spacing:.3px;}
+  .brand span{display:block; font-size:11px; color:#c9c0aa; font-weight:500;}
+
+  .tb-group{display:flex; align-items:center; gap:6px; padding-inline-end:10px; border-inline-end:1px solid #3a352c;}
+  .tb-group:last-of-type{border-inline-end:none;}
+  .tb-btn{
+    display:flex; align-items:center; gap:6px;
+    background:#2b2620; color:var(--toolbar-ink); border:1px solid #423c31;
+    border-radius:8px; padding:7px 12px; font-family:'Cairo',sans-serif; font-size:13px; font-weight:600;
+    cursor:pointer; transition:.15s;
+  }
+  .tb-btn:hover{background:#37312a; border-color:var(--film-gold);}
+  .tb-btn.primary{background:var(--clap-red); border-color:var(--clap-red);}
+  .tb-btn.primary:hover{background:#8f3226;}
+  .tb-btn svg{width:15px; height:15px; flex:none;}
+  #fileInput{display:none;}
+  .save-status{font-size:11px; color:#a9a08a; min-width:90px;}
+  .font-label{font-size:12px; color:#c9c0aa; font-weight:600;}
+  .font-select{
+    background:#2b2620; color:var(--toolbar-ink); border:1px solid #423c31;
+    border-radius:8px; padding:7px 10px; font-family:'Cairo',sans-serif; font-size:13px; font-weight:600;
+    cursor:pointer;
+  }
+
+  /* ---------- Layout ---------- */
+  .wrap{max-width:900px; margin:26px auto 80px; padding:0 16px;}
+  .page{
+    background:var(--paper);
+    box-shadow:0 2px 4px rgba(0,0,0,.08), 0 14px 34px rgba(30,24,14,.18);
+    border:1px solid var(--paper-edge);
+    border-radius:3px;
+    padding:56px 60px;
+    min-height:1000px;
+    position:relative;
+  }
+  .title-block{text-align:center; margin-bottom:34px; padding-bottom:22px; border-bottom:2px dashed var(--line);}
+  .title-block input{
+    width:100%; text-align:center; border:none; background:transparent;
+    font-family:var(--script-font); font-weight:700; color:var(--ink);
+  }
+  .title-block .t-main{font-size:30px; margin-bottom:8px;}
+  .title-block .t-sub{font-size:14px; color:var(--ink-soft); font-family:'Cairo',sans-serif; font-weight:500;}
+
+  /* ---------- Lines ---------- */
+  .line{
+    display:flex; align-items:flex-start; gap:10px; margin-bottom:4px;
+    border-radius:6px; padding:3px 6px 3px 3px; position:relative;
+  }
+  .line:hover{background:rgba(184,145,47,.06);}
+  .line.active{background:rgba(184,145,47,.11);}
+  .tab{
+    width:5px; align-self:stretch; border-radius:3px; flex:none; margin-top:4px; margin-bottom:4px;
+  }
+  .tab.scene{background:var(--scene-tab);}
+  .tab.action{background:var(--action-tab);}
+  .tab.character{background:var(--char-tab);}
+  .tab.dialogue{background:var(--dialogue-tab);}
+  .tab.parenthetical{background:var(--paren-tab);}
+  .tab.transition{background:var(--trans-tab);}
+
+  .line-main{flex:1; min-width:0;}
+  .line-controls{
+    display:flex; align-items:center; gap:4px; opacity:0; transition:.12s; flex:none; padding-top:4px;
+  }
+  .line:hover .line-controls, .line.active .line-controls{opacity:1;}
+  .type-select{
+    font-family:'Cairo',sans-serif; font-size:10.5px; font-weight:700; border:1px solid var(--line);
+    border-radius:5px; padding:3px 5px; background:#fff; color:var(--ink-soft); cursor:pointer;
+  }
+  .icon-btn{
+    width:22px; height:22px; border:none; background:transparent; color:#b0a68c; cursor:pointer;
+    border-radius:4px; display:flex; align-items:center; justify-content:center;
+  }
+  .icon-btn:hover{background:rgba(163,59,46,.12); color:var(--clap-red);}
+  .icon-btn svg{width:13px; height:13px;}
+
+  .text{
+    font-family:var(--script-font); font-size:16.5px; line-height:1.9; color:var(--ink);
+    outline:none; min-height:1.9em; padding:4px 2px; white-space:pre-wrap; word-wrap:break-word;
+  }
+  .text:empty:before{content:attr(data-ph); color:#b7ab8d; font-style:italic;}
+
+  .action .text{text-align:justify; width:100%;}
+  .character .text{text-align:center; width:100%; font-weight:700; text-transform:uppercase; margin-top:14px;}
+  .dialogue .text{width:66%; margin:0 auto; text-align:right;}
+  .parenthetical .text{width:46%; margin:0 auto; text-align:center; font-style:italic; color:var(--ink-soft); font-size:14.5px;}
+  .transition .text{width:100%; text-align:left; font-weight:700; text-transform:uppercase; font-size:14.5px;}
+  .scene .text{width:100%; font-weight:700; margin-top:20px; background:linear-gradient(transparent 60%, rgba(184,145,47,.14) 60%);}
+
+  /* Scene heading builder */
+  .scene-builder{
+    display:flex; align-items:center; gap:8px; margin:20px 0 4px; flex-wrap:wrap;
+    background:#fff; border:1px dashed var(--line); border-radius:8px; padding:8px 10px;
+  }
+  .scene-builder select, .scene-builder input{
+    font-family:'Cairo',sans-serif; font-size:12.5px; border:1px solid var(--line); border-radius:6px;
+    padding:5px 8px; background:var(--paper);
+  }
+  .scene-builder label{font-size:11px; color:var(--ink-soft); font-weight:600;}
+  .scene-builder .apply{
+    background:var(--clap-red); color:#fff; border:none; border-radius:6px; padding:5px 12px;
+    font-size:12px; font-weight:700; cursor:pointer; font-family:'Cairo',sans-serif;
+  }
+
+  .empty-hint{
+    text-align:center; color:var(--ink-soft); font-size:13px; padding:40px 0; font-style:italic;
+  }
+
+  .add-line-row{display:flex; justify-content:center; margin-top:18px;}
+  .add-line{
+    background:transparent; border:1.5px dashed var(--film-gold); color:var(--film-gold);
+    border-radius:8px; padding:8px 20px; font-family:'Cairo',sans-serif; font-weight:700; font-size:13px;
+    cursor:pointer;
+  }
+  .add-line:hover{background:rgba(184,145,47,.08);}
+
+  .legend{
+    max-width:900px; margin:0 auto 30px; padding:0 16px; display:flex; gap:14px; flex-wrap:wrap;
+    justify-content:center; font-size:11.5px; color:#7a7260;
+  }
+  .legend span{display:flex; align-items:center; gap:5px;}
+  .legend i{width:9px; height:9px; border-radius:2px; display:inline-block;}
+
+  @media print{
+    .toolbar, .legend, .line-controls, .scene-builder, .add-line-row, .save-status{display:none !important;}
+    body{background:#fff;}
+    .wrap{margin:0; max-width:none; padding:0;}
+    .page{box-shadow:none; border:none; padding:20mm 22mm;}
+  }
+  @media (max-width:720px){
+    .page{padding:30px 18px;}
+    .toolbar{padding:8px 10px;}
+    .brand span{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="brand">
+    <div class="stripes"></div>
+    <div>
+      <h1>ورّاق</h1>
+      <span>برنامج كتابة السيناريو العربي</span>
+    </div>
+  </div>
+
+  <div class="tb-group">
+    <label class="font-label" for="fontSelect">الخط:</label>
+    <select class="tb-btn font-select" id="fontSelect">
+      <option value="amiri" selected>أميري (تقليدي)</option>
+      <option value="courier">Courier (قياسي السيناريو)</option>
+      <option value="sans">Cairo (Sans حديث)</option>
+    </select>
+  </div>
+
+  <div class="tb-group">
+    <button class="tb-btn" id="btnImport">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      استيراد Word
+    </button>
+    <button class="tb-btn" id="btnImportGdocs">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6M9 9h1"/></svg>
+      استيراد Google Docs
+    </button>
+    <input type="file" id="fileInput" accept=".docx">
+  </div>
+
+  <div class="tb-group">
+    <button class="tb-btn" id="btnExportWord">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21V9m0 12-4-4m4 4 4-4M4 7V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2"/></svg>
+      تصدير Word
+    </button>
+    <button class="tb-btn" id="btnExportPdf">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+      تصدير PDF
+    </button>
+    <button class="tb-btn" id="btnPrint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>
+      طباعة
+    </button>
+  </div>
+
+  <div class="tb-group">
+    <button class="tb-btn primary" id="btnNew">صفحة جديدة</button>
+    <span class="save-status" id="saveStatus">محفوظ ✓</span>
+  </div>
+</div>
+
+<div class="legend">
+  <span><i style="background:var(--scene-tab)"></i>مشهد</span>
+  <span><i style="background:var(--action-tab)"></i>حركة</span>
+  <span><i style="background:var(--char-tab)"></i>شخصية</span>
+  <span><i style="background:var(--dialogue-tab)"></i>حوار</span>
+  <span><i style="background:var(--paren-tab)"></i>بين قوسين</span>
+  <span><i style="background:var(--trans-tab)"></i>انتقال</span>
+</div>
+
+<div class="wrap">
+  <div class="page" id="page">
+    <div class="title-block">
+      <input class="t-main" id="scriptTitle" value="عنوان السيناريو" placeholder="عنوان السيناريو">
+      <input class="t-sub" id="scriptAuthor" value="تأليف: الاسم" placeholder="تأليف: الاسم">
+    </div>
+    <div id="lines"></div>
+    <div class="add-line-row">
+      <button class="add-line" id="addFirstLine">+ إضافة سطر</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const TYPES = {
+    scene:        { label:'مشهد',        ph:'داخلي - المكان - نهار' },
+    action:       { label:'حركة',        ph:'اكتب وصف الحركة هنا...' },
+    character:    { label:'شخصية',       ph:'اسم الشخصية' },
+    dialogue:     { label:'حوار',        ph:'اكتب الحوار هنا...' },
+    parenthetical:{ label:'بين قوسين',   ph:'(توضيح أداء)' },
+    transition:   { label:'انتقال',      ph:'قطع إلى:' }
+  };
+  const TYPE_ORDER = ['scene','action','character','dialogue','parenthetical','transition'];
+
+  const FONT_STACKS = {
+    amiri:   { css:"'Amiri', serif",                          docx:"'Amiri','Times New Roman',serif" },
+    courier: { css:"'Courier New','Consolas',monospace",       docx:"'Courier New',monospace" },
+    sans:    { css:"'Cairo',sans-serif",                       docx:"'Cairo','Arial',sans-serif" }
+  };
+
+  let state = { title:'عنوان السيناريو', author:'تأليف: الاسم', font:'amiri', lines: [] };
+  let idCounter = 0;
+  const newId = () => 'ln' + (++idCounter);
+
+  function applyFont(){
+    const stack = FONT_STACKS[state.font] || FONT_STACKS.amiri;
+    document.getElementById('page').style.setProperty('--script-font', stack.css);
+    const sel = document.getElementById('fontSelect');
+    if(sel) sel.value = state.font;
+  }
+
+  function newLine(type, text){
+    return { id:newId(), type: type||'action', text: text||'' };
+  }
+
+  // ---------- storage (no localStorage in this environment; in-memory + window.storage if present) ----------
+  let saveTimer = null;
+  async function persist(){
+    const status = document.getElementById('saveStatus');
+    try{
+      if(window.storage && window.storage.set){
+        await window.storage.set('warraq:draft', JSON.stringify(state));
+      }
+      status.textContent = 'محفوظ ✓';
+    }catch(e){
+      status.textContent = 'غير متصل بالتخزين';
+    }
+  }
+  function scheduleSave(){
+    const status = document.getElementById('saveStatus');
+    status.textContent = 'جارٍ الحفظ...';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(persist, 600);
+  }
+  async function tryRestore(){
+    try{
+      if(window.storage && window.storage.get){
+        const res = await window.storage.get('warraq:draft');
+        if(res && res.value){
+          const parsed = JSON.parse(res.value);
+          if(parsed && Array.isArray(parsed.lines) && parsed.lines.length){
+            state = parsed;
+            return true;
+          }
+        }
+      }
+    }catch(e){ /* no saved draft yet */ }
+    return false;
+  }
+
+  // ---------- rendering ----------
+  const linesEl = document.getElementById('lines');
+
+  function render(){
+    document.getElementById('scriptTitle').value = state.title;
+    document.getElementById('scriptAuthor').value = state.author;
+    applyFont();
+    linesEl.innerHTML = '';
+    if(!state.lines.length){
+      const hint = document.createElement('div');
+      hint.className = 'empty-hint';
+      hint.textContent = 'ابدأ الكتابة — أضف أول سطر من السيناريو';
+      linesEl.appendChild(hint);
+      return;
+    }
+    state.lines.forEach(line => linesEl.appendChild(renderLine(line)));
+  }
+
+  function renderLine(line){
+    const row = document.createElement('div');
+    row.className = 'line ' + line.type;
+    row.dataset.id = line.id;
+
+    const tab = document.createElement('div');
+    tab.className = 'tab ' + line.type;
+    row.appendChild(tab);
+
+    const main = document.createElement('div');
+    main.className = 'line-main';
+
+    if(line.type === 'scene'){
+      main.appendChild(buildSceneBuilder(line));
+    }
+
+    const text = document.createElement('div');
+    text.className = 'text';
+    text.contentEditable = 'true';
+    text.dataset.ph = TYPES[line.type].ph;
+    text.textContent = line.text;
+    text.addEventListener('input', () => {
+      line.text = text.textContent;
+      scheduleSave();
+    });
+    text.addEventListener('focus', () => setActive(row.dataset.id));
+    text.addEventListener('keydown', (e) => handleKeydown(e, line));
+    main.appendChild(text);
+    row.appendChild(main);
+
+    const controls = document.createElement('div');
+    controls.className = 'line-controls';
+
+    const sel = document.createElement('select');
+    sel.className = 'type-select';
+    TYPE_ORDER.forEach(t => {
+      const opt = document.createElement('option');
+      opt.value = t; opt.textContent = TYPES[t].label;
+      if(t === line.type) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    sel.addEventListener('change', () => {
+      line.type = sel.value;
+      scheduleSave();
+      render();
+      focusLine(line.id);
+    });
+    controls.appendChild(sel);
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'icon-btn';
+    delBtn.title = 'حذف السطر';
+    delBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+    delBtn.addEventListener('click', () => {
+      state.lines = state.lines.filter(l => l.id !== line.id);
+      scheduleSave();
+      render();
+    });
+    controls.appendChild(delBtn);
+
+    row.appendChild(controls);
+    return row;
+  }
+
+  function buildSceneBuilder(line){
+    const box = document.createElement('div');
+    box.className = 'scene-builder';
+
+    const io = document.createElement('select');
+    ['داخلي','خارجي','داخلي/خارجي'].forEach(v => {
+      const o = document.createElement('option'); o.value=v; o.textContent=v; io.appendChild(o);
+    });
+
+    const place = document.createElement('input');
+    place.placeholder = 'المكان';
+    place.style.flex = '1';
+    place.style.minWidth = '120px';
+
+    const time = document.createElement('select');
+    ['نهار','ليل','فجر','مغرب','مساء'].forEach(v => {
+      const o = document.createElement('option'); o.value=v; o.textContent=v; time.appendChild(o);
+    });
+
+    const apply = document.createElement('button');
+    apply.className = 'apply';
+    apply.type = 'button';
+    apply.textContent = 'تطبيق على السطر';
+    apply.addEventListener('click', () => {
+      const composed = `${io.value} - ${place.value || 'المكان'} - ${time.value}`;
+      line.text = composed;
+      scheduleSave();
+      render();
+      focusLine(line.id);
+    });
+
+    const label = document.createElement('label');
+    label.textContent = 'بناء ترويسة المشهد:';
+
+    box.appendChild(label);
+    box.appendChild(io);
+    box.appendChild(place);
+    box.appendChild(time);
+    box.appendChild(apply);
+    return box;
+  }
+
+  function setActive(id){
+    document.querySelectorAll('.line').forEach(el => el.classList.toggle('active', el.dataset.id === id));
+  }
+
+  function focusLine(id){
+    const row = linesEl.querySelector(`.line[data-id="${id}"]`);
+    if(row){
+      const t = row.querySelector('.text');
+      if(t){ t.focus(); placeCaretEnd(t); }
+    }
+  }
+
+  function placeCaretEnd(el){
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(false);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function nextTypeFor(type){
+    // Sensible auto-flow when pressing Enter
+    if(type === 'scene') return 'action';
+    if(type === 'action') return 'action';
+    if(type === 'character') return 'dialogue';
+    if(type === 'dialogue') return 'character';
+    if(type === 'parenthetical') return 'dialogue';
+    if(type === 'transition') return 'scene';
+    return 'action';
+  }
+
+  function handleKeydown(e, line){
+    if(e.key === 'Enter' && !e.shiftKey){
+      e.preventDefault();
+      const idx = state.lines.findIndex(l => l.id === line.id);
+      const nl = newLine(nextTypeFor(line.type));
+      state.lines.splice(idx+1, 0, nl);
+      scheduleSave();
+      render();
+      focusLine(nl.id);
+    } else if(e.key === 'Backspace' && line.text === ''){
+      const idx = state.lines.findIndex(l => l.id === line.id);
+      if(idx > 0){
+        e.preventDefault();
+        state.lines.splice(idx, 1);
+        scheduleSave();
+        render();
+        focusLine(state.lines[idx-1].id);
+      }
+    }
+  }
+
+  document.getElementById('fontSelect').addEventListener('change', e => {
+    state.font = e.target.value;
+    applyFont();
+    scheduleSave();
+  });
+
+  document.getElementById('scriptTitle').addEventListener('input', e => { state.title = e.target.value; scheduleSave(); });
+  document.getElementById('scriptAuthor').addEventListener('input', e => { state.author = e.target.value; scheduleSave(); });
+
+  document.getElementById('addFirstLine').addEventListener('click', () => {
+    const nl = newLine(state.lines.length ? 'action' : 'scene');
+    state.lines.push(nl);
+    scheduleSave();
+    render();
+    focusLine(nl.id);
+  });
+
+  document.getElementById('btnNew').addEventListener('click', () => {
+    if(!confirm('بدء صفحة جديدة سيمسح المحتوى الحالي. هل تريد المتابعة؟')) return;
+    state = { title:'عنوان السيناريو', author:'تأليف: الاسم', lines:[] };
+    scheduleSave();
+    render();
+  });
+
+  // ---------- Import from Word ----------
+  document.getElementById('btnImport').addEventListener('click', () => document.getElementById('fileInput').click());
+  document.getElementById('fileInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if(!file) return;
+    try{
+      const arrayBuffer = await file.arrayBuffer();
+      const result = await mammoth.extractRawText({ arrayBuffer });
+      const rawLines = result.value.split(/\r?\n/).map(l => l.trim()).filter(l => l.length);
+      const imported = rawLines.map(l => newLine(guessType(l), l));
+      if(imported.length){
+        state.lines = imported;
+        scheduleSave();
+        render();
+        alert('تم الاستيراد. رجاءً راجع تصنيف الأسطر (خصوصاً شخصية/حركة) فقد يحتاج تعديلاً يدوياً.');
+      }
+    }catch(err){
+      alert('تعذّر قراءة الملف. تأكد من أنه بصيغة .docx صالحة.');
+      console.error(err);
+    }
+    e.target.value = '';
+  });
+
+  // ---------- Import from Google Docs ----------
+  document.getElementById('btnImportGdocs').addEventListener('click', async () => {
+    const link = prompt('الصق رابط مستند Google Docs (يجب أن تكون إعدادات المشاركة "بإمكان أي شخص لديه الرابط العرض"):');
+    if(!link) return;
+    const match = link.match(/\/document\/d\/([a-zA-Z0-9_-]+)/);
+    if(!match){
+      alert('لم أتمكن من التعرف على رابط Google Docs. تأكد من نسخ رابط المستند كاملاً.');
+      return;
+    }
+    const docId = match[1];
+    const exportTxtUrl = `https://docs.google.com/document/d/${docId}/export?format=txt`;
+
+    try{
+      const res = await fetch(exportTxtUrl, { mode:'cors' });
+      if(!res.ok) throw new Error('fetch failed: ' + res.status);
+      const text = await res.text();
+      const rawLines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length);
+      if(!rawLines.length) throw new Error('empty document');
+      state.lines = rawLines.map(l => newLine(guessType(l), l));
+      scheduleSave();
+      render();
+      alert('تم الاستيراد من Google Docs. رجاءً راجع تصنيف الأسطر فقد يحتاج تعديلاً يدوياً.');
+    }catch(err){
+      console.error(err);
+      // Browser blocked the direct fetch (common with Google's CORS policy) —
+      // fall back to opening the export link so the user can download and re-import via "استيراد Word".
+      const openNow = confirm('تعذّر السحب المباشر من المتصفح بسبب سياسة Google (CORS). سأفتح رابط تنزيل الملف كـ Word — بعد التنزيل استخدم زر "استيراد Word" لتحميله هنا. هل تريد المتابعة؟');
+      if(openNow){
+        window.open(`https://docs.google.com/document/d/${docId}/export?format=docx`, '_blank');
+      }
+    }
+  });
+
+  function guessType(line){
+    const sceneKeywords = /^(داخلي|خارجي|int\.?|ext\.?)/i;
+    const transitionKeywords = /(قطع إلى|قطع الى|fade in|fade out|cut to|dissolve)/i;
+    if(sceneKeywords.test(line)) return 'scene';
+    if(transitionKeywords.test(line)) return 'transition';
+    if(/^\(.*\)$/.test(line)) return 'parenthetical';
+    // short, no ending punctuation, no spaces beyond 3 words -> likely a character cue
+    const wordCount = line.split(/\s+/).length;
+    if(wordCount <= 4 && !/[.!؟،,]$/.test(line) && line === line.toUpperCase()){
+      return 'character';
+    }
+    if(wordCount <= 3 && !/[.!؟،,]$/.test(line)){
+      return 'character';
+    }
+    return 'action';
+  }
+
+  // ---------- Export to Word (.doc, HTML-based) ----------
+  document.getElementById('btnExportWord').addEventListener('click', () => {
+    const bodyHtml = buildExportHtml();
+    const fontStack = (FONT_STACKS[state.font] || FONT_STACKS.amiri).docx;
+    const doc = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">
+      <style>
+        body{font-family:${fontStack}; direction:rtl; font-size:14pt; line-height:1.9;}
+        h1{text-align:center; font-size:20pt;}
+        .sub{text-align:center; font-size:12pt; color:#555; margin-bottom:24pt;}
+        .scene{font-weight:bold; margin-top:18pt;}
+        .action{text-align:justify;}
+        .character{text-align:center; font-weight:bold; text-transform:uppercase; margin-top:14pt;}
+        .dialogue{width:66%; margin:0 auto; text-align:right;}
+        .parenthetical{width:46%; margin:0 auto; text-align:center; font-style:italic;}
+        .transition{text-align:left; font-weight:bold; text-transform:uppercase;}
+      </style></head><body>${bodyHtml}</body></html>`;
+    const blob = new Blob(['\ufeff', doc], { type: 'application/msword' });
+    downloadBlob(blob, sanitizeFilename(state.title) + '.doc');
+  });
+
+  function buildExportHtml(){
+    let html = `<h1>${escapeHtml(state.title)}</h1><div class="sub">${escapeHtml(state.author)}</div>`;
+    state.lines.forEach(l => {
+      html += `<p class="${l.type}">${escapeHtml(l.text || '')}</p>`;
+    });
+    return html;
+  }
+
+  function escapeHtml(str){
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function sanitizeFilename(name){
+    return (name || 'script').replace(/[\\/:*?"<>|]/g, '').trim() || 'script';
+  }
+
+  function downloadBlob(blob, filename){
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  // ---------- Export to PDF ----------
+  document.getElementById('btnExportPdf').addEventListener('click', () => {
+    const page = document.getElementById('page');
+    const opt = {
+      margin: [15,15,15,15],
+      filename: sanitizeFilename(state.title) + '.pdf',
+      html2canvas: { scale: 2 },
+      jsPDF: { unit:'mm', format:'a4', orientation:'portrait' }
+    };
+    document.querySelectorAll('.line-controls, .scene-builder, .add-line-row').forEach(el => el.style.visibility='hidden');
+    html2pdf().set(opt).from(page).save().then(()=>{
+      document.querySelectorAll('.line-controls, .scene-builder, .add-line-row').forEach(el => el.style.visibility='');
+    });
+  });
+
+  // ---------- Print ----------
+  document.getElementById('btnPrint').addEventListener('click', () => window.print());
+
+  // ---------- Init ----------
+  (async function init(){
+    const restored = await tryRestore();
+    if(!restored){
+      state.lines = [
+        newLine('scene', 'داخلي - غرفة المعيشة - نهار'),
+        newLine('action', 'تجلس سارة على الأريكة تحدّق في الهاتف. صمت طويل.'),
+        newLine('character', 'سارة'),
+        newLine('parenthetical', '(بصوت خافت)'),
+        newLine('dialogue', 'لم أكن أتوقع أن يحدث هذا اليوم.')
+      ];
+    }
+    render();
+  })();
+})();
+</script>
+</body>
+</html>
